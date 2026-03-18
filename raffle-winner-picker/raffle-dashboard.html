@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rebel Reaper — Raffle Picker</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1" integrity="sha384-jb8JQMbMoBUzgWatfe6COACi2ljcDdZQ2OxczGA3bGNeWe+6DChMTBJemed7ZnvJ" crossorigin="anonymous"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap');
+        :root{--bg-dark:#0a0a0a;--bg-card:#141414;--accent:#c41e1e;--accent-glow:rgba(196,30,30,.3);--accent-bright:#ff2d2d;--gold:#d4a843;--text-primary:#f0f0f0;--text-secondary:#888;--text-muted:#555;--border:#222;--positive:#2ecc71;--radius:10px;--gap:16px}
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{font-family:'Inter',sans-serif;background:var(--bg-dark);color:var(--text-primary);line-height:1.5;min-height:100vh}
+        .dashboard-container{max-width:1440px;margin:0 auto;padding:var(--gap)}
+        .dashboard-header{background:linear-gradient(135deg,#0d0d0d,#1a0a0a);border:1px solid var(--border);border-left:4px solid var(--accent);padding:24px 28px;border-radius:var(--radius);margin-bottom:var(--gap);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
+        .dashboard-header h1{font-family:'Oswald',sans-serif;font-size:26px;font-weight:700;text-transform:uppercase;letter-spacing:2px}
+        .dashboard-header h1 span{color:var(--accent)}
+        .header-meta{font-size:12px;color:var(--text-secondary);text-transform:uppercase;letter-spacing:1px}
+        .tab-bar{display:flex;gap:4px;margin-bottom:var(--gap);background:var(--bg-card);border-radius:var(--radius);padding:4px;border:1px solid var(--border)}
+        .tab-btn{flex:1;padding:12px 20px;background:transparent;border:none;color:var(--text-secondary);font-family:'Oswald',sans-serif;font-size:15px;font-weight:600;text-transform:uppercase;letter-spacing:1.5px;cursor:pointer;border-radius:8px;transition:all .2s}
+        .tab-btn:hover{color:var(--text-primary);background:rgba(255,255,255,.03)}
+        .tab-btn.active{background:var(--accent);color:#fff}
+        .tab-content{display:none}.tab-content.active{display:block}
+
+        /* ── Admin / Exclusions Overlay ── */
+        .admin-overlay{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.92);z-index:9999;overflow-y:auto;padding:30px;backdrop-filter:blur(6px)}
+        .admin-overlay.visible{display:block}
+        .admin-panel{max-width:960px;margin:0 auto;background:#111;border:1px solid #c41e1e44;border-radius:12px;padding:28px}
+        .admin-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid #222}
+        .admin-header h2{font-family:'Oswald',sans-serif;font-size:20px;text-transform:uppercase;letter-spacing:2px;color:var(--accent)}
+        .admin-hint{font-size:11px;color:#444;letter-spacing:.5px;margin-top:4px}
+        .admin-close-btn{padding:8px 20px;background:var(--accent);border:none;color:#fff;font-family:'Oswald',sans-serif;font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:1px;cursor:pointer;border-radius:6px}
+        .admin-close-btn:hover{background:#a01818}
+        .admin-toolbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
+        .admin-toolbar input[type="text"]{flex:1;min-width:200px;padding:10px 16px;background:#0a0a0a;border:1px solid #222;color:var(--text-primary);border-radius:6px;font-size:14px;font-family:'Inter',sans-serif}
+        .admin-toolbar input::placeholder{color:#444}
+        .admin-stats{font-family:'Oswald',sans-serif;font-size:13px;text-transform:uppercase;letter-spacing:1px}
+        .admin-stats .excluded-count{color:var(--accent);font-weight:700}
+        .admin-stats .pool-count{color:var(--positive);font-weight:700}
+        .admin-quick-actions{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
+        .admin-quick-btn{padding:6px 14px;background:transparent;border:1px solid #333;color:var(--text-secondary);font-size:11px;font-family:'Oswald',sans-serif;text-transform:uppercase;letter-spacing:1px;cursor:pointer;border-radius:5px;transition:all .2s}
+        .admin-quick-btn:hover{border-color:var(--accent);color:var(--accent)}
+        .admin-quick-btn.restore:hover{border-color:var(--positive);color:var(--positive)}
+        .admin-table{width:100%;border-collapse:collapse;font-size:13px}
+        .admin-table thead th{text-align:left;padding:10px;border-bottom:2px solid #222;color:#555;font-family:'Oswald',sans-serif;font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:1px;white-space:nowrap;position:sticky;top:0;background:#111}
+        .admin-table tbody td{padding:9px 10px;border-bottom:1px solid #1a1a1a}
+        .admin-table tbody tr{transition:all .15s}
+        .admin-table tbody tr:hover{background:rgba(255,255,255,.02)}
+        .admin-table tbody tr.excluded-row{opacity:.35;text-decoration:line-through;background:rgba(196,30,30,.04)}
+        .exclude-toggle{width:36px;height:20px;border-radius:10px;border:none;cursor:pointer;position:relative;transition:all .2s;outline:none}
+        .exclude-toggle.active{background:var(--positive)}
+        .exclude-toggle.excluded{background:var(--accent)}
+        .exclude-toggle::after{content:'';position:absolute;width:16px;height:16px;border-radius:50%;background:#fff;top:2px;transition:all .2s}
+        .exclude-toggle.active::after{left:18px}
+        .exclude-toggle.excluded::after{left:2px}
+        .admin-note{margin-top:20px;padding:14px 18px;background:#0a0a0a;border:1px solid #1a1a1a;border-radius:8px;font-size:12px;color:#444;line-height:1.6}
+        .admin-note strong{color:#666}
+        .admin-active-dot{display:none;width:6px;height:6px;border-radius:50%;background:var(--accent);opacity:.3;margin-left:8px;vertical-align:middle}
+        .admin-active-dot.on{display:inline-block}
+
+        /* ── Raffle Zone ── */
+        .raffle-zone{text-align:center;padding:40px 20px}
+        .raffle-config{display:flex;gap:16px;justify-content:center;align-items:center;flex-wrap:wrap;margin-bottom:32px}
+        .raffle-config label{font-family:'Oswald',sans-serif;font-size:14px;text-transform:uppercase;letter-spacing:1px;color:var(--text-secondary)}
+        .raffle-config select,.raffle-config input{padding:10px 16px;background:var(--bg-card);border:1px solid var(--border);color:var(--text-primary);border-radius:6px;font-size:14px;font-family:'Inter',sans-serif}
+        .raffle-config input[type="number"]{width:70px;text-align:center}
+        .raffle-config .checkbox-group{display:flex;align-items:center;gap:8px}
+        .raffle-config input[type="checkbox"]{width:18px;height:18px;accent-color:var(--accent)}
+
+        /* Manage Pool button — lives in the raffle config bar */
+        .manage-pool-btn{padding:10px 18px;background:transparent;border:1px solid #333;color:var(--text-secondary);font-family:'Oswald',sans-serif;font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:1px;cursor:pointer;border-radius:6px;transition:all .2s;display:flex;align-items:center;gap:8px}
+        .manage-pool-btn:hover{border-color:var(--accent);color:var(--accent)}
+        .manage-pool-btn .dot-indicator{width:8px;height:8px;border-radius:50%;background:var(--accent);display:none;flex-shrink:0}
+        .manage-pool-btn .dot-indicator.on{display:block}
+        .pool-status-bar{display:flex;justify-content:center;align-items:center;gap:16px;margin-bottom:20px;font-family:'Oswald',sans-serif;font-size:13px;text-transform:uppercase;letter-spacing:1px;color:var(--text-muted)}
+        .pool-status-bar .pool-in{color:var(--positive);font-weight:700}
+        .pool-status-bar .pool-out{color:var(--accent);font-weight:700}
+
+        .spin-btn{display:inline-block;padding:18px 60px;background:linear-gradient(135deg,var(--accent),#8b1515);border:2px solid var(--accent-bright);color:#fff;font-family:'Oswald',sans-serif;font-size:22px;font-weight:700;text-transform:uppercase;letter-spacing:3px;cursor:pointer;border-radius:8px;transition:all .3s;box-shadow:0 0 20px var(--accent-glow);margin-bottom:36px}
+        .spin-btn:hover{transform:scale(1.05);box-shadow:0 0 40px var(--accent-glow),0 0 80px rgba(196,30,30,.15)}
+        .spin-btn:active{transform:scale(.98)}
+        .spin-btn.spinning{animation:pulse .4s infinite alternate;pointer-events:none}
+        @keyframes pulse{from{box-shadow:0 0 20px var(--accent-glow)}to{box-shadow:0 0 60px var(--accent-glow),0 0 100px rgba(196,30,30,.2)}}
+        .slot-machine{display:flex;justify-content:center;margin-bottom:32px}
+        .slot-window{width:320px;height:80px;overflow:hidden;background:var(--bg-card);border:2px solid var(--accent);border-radius:8px;position:relative;box-shadow:inset 0 0 30px rgba(0,0,0,.5),0 0 20px var(--accent-glow)}
+        .slot-window::before,.slot-window::after{content:'';position:absolute;left:0;right:0;height:20px;z-index:2;pointer-events:none}
+        .slot-window::before{top:0;background:linear-gradient(to bottom,var(--bg-card),transparent)}
+        .slot-window::after{bottom:0;background:linear-gradient(to top,var(--bg-card),transparent)}
+        .slot-name{height:80px;display:flex;align-items:center;justify-content:center;font-family:'Oswald',sans-serif;font-size:22px;font-weight:600;text-transform:uppercase;letter-spacing:1px;white-space:nowrap;padding:0 16px}
+        .winner-display{min-height:100px;margin-bottom:24px}
+        .winner-card{display:inline-block;background:linear-gradient(135deg,#1a1208,#141004);border:2px solid var(--gold);border-radius:var(--radius);padding:24px 48px;margin:8px;box-shadow:0 0 30px rgba(212,168,67,.15);animation:winnerIn .5s ease-out}
+        @keyframes winnerIn{from{opacity:0;transform:scale(.8) translateY(20px)}to{opacity:1;transform:scale(1) translateY(0)}}
+        .winner-card .winner-label{font-family:'Oswald',sans-serif;font-size:11px;text-transform:uppercase;letter-spacing:2px;color:var(--gold);margin-bottom:4px}
+        .winner-card .winner-name{font-family:'Oswald',sans-serif;font-size:28px;font-weight:700;color:#fff;text-transform:uppercase;letter-spacing:1px}
+        .winner-card .winner-details{font-size:13px;color:var(--text-secondary);margin-top:8px}
+        .winner-card .winner-details span{color:var(--gold);font-weight:600}
+        .history-section{margin-top:32px;text-align:left;max-width:700px;margin-left:auto;margin-right:auto}
+        .history-section h3{font-family:'Oswald',sans-serif;font-size:16px;text-transform:uppercase;letter-spacing:1.5px;color:var(--text-secondary);margin-bottom:12px;border-bottom:1px solid var(--border);padding-bottom:8px}
+        .history-item{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:var(--bg-card);border:1px solid var(--border);border-radius:6px;margin-bottom:6px;font-size:13px}
+        .history-item .draw-num{font-family:'Oswald',sans-serif;color:var(--accent);font-weight:600;min-width:60px}
+        .history-item .draw-name{color:var(--text-primary);font-weight:600;flex:1}
+        .history-item .draw-meta{color:var(--text-secondary);font-size:12px}
+        .clear-btn{margin-top:12px;padding:8px 20px;background:transparent;border:1px solid var(--border);color:var(--text-secondary);font-size:12px;font-family:'Oswald',sans-serif;text-transform:uppercase;letter-spacing:1px;cursor:pointer;border-radius:6px;transition:all .2s}
+        .clear-btn:hover{border-color:var(--accent);color:var(--accent)}
+
+        /* ── Dashboard / KPI ── */
+        .kpi-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:var(--gap);margin-bottom:var(--gap)}
+        .kpi-card{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);padding:20px 24px}
+        .kpi-label{font-family:'Oswald',sans-serif;font-size:11px;color:var(--text-secondary);text-transform:uppercase;letter-spacing:1.5px;margin-bottom:6px}
+        .kpi-value{font-family:'Oswald',sans-serif;font-size:30px;font-weight:700}
+        .kpi-sub{font-size:12px;color:var(--text-muted);margin-top:4px}
+        .chart-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:var(--gap);margin-bottom:var(--gap)}
+        .chart-container{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);padding:20px 24px}
+        .chart-container h3{font-family:'Oswald',sans-serif;font-size:14px;font-weight:600;text-transform:uppercase;letter-spacing:1px;color:var(--text-secondary);margin-bottom:16px}
+        .chart-container canvas{max-height:280px}
+        .table-section{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);padding:20px 24px;overflow-x:auto}
+        .table-section h3{font-family:'Oswald',sans-serif;font-size:14px;font-weight:600;text-transform:uppercase;letter-spacing:1px;color:var(--text-secondary);margin-bottom:12px}
+        .data-table{width:100%;border-collapse:collapse;font-size:13px}
+        .data-table thead th{text-align:left;padding:10px 12px;border-bottom:2px solid var(--border);color:var(--text-secondary);font-family:'Oswald',sans-serif;font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:1px;white-space:nowrap}
+        .data-table tbody td{padding:10px 12px;border-bottom:1px solid #1a1a1a}
+        .data-table tbody tr:hover{background:rgba(196,30,30,.05)}
+        .badge{display:inline-block;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+        .badge-discount{background:rgba(212,168,67,.15);color:var(--gold)}
+
+        @media(max-width:768px){.dashboard-header{flex-direction:column;align-items:flex-start}.kpi-row{grid-template-columns:repeat(2,1fr)}.chart-row{grid-template-columns:1fr}.raffle-config{flex-direction:column}.slot-window{width:260px}.winner-card{padding:20px 28px}.winner-card .winner-name{font-size:22px}.admin-panel{padding:16px}.admin-toolbar{flex-direction:column}}
+        @media print{.tab-bar,.raffle-zone,.admin-overlay{display:none!important}body{background:#fff;color:#000}.kpi-card,.chart-container,.table-section{border:1px solid #ddd;box-shadow:none}}
+    </style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════════════════════════════
+     EXCLUSIONS / ADMIN PANEL
+     Open via the "Manage Pool" button in the Raffle tab, or Ctrl+Shift+X
+═══════════════════════════════════════════════════════════════════ -->
+<div class="admin-overlay" id="admin-overlay">
+    <div class="admin-panel">
+        <div class="admin-header">
+            <div>
+                <h2>Manage Draw Pool</h2>
+                <div class="admin-hint">Toggle entries in / out of the raffle pool · Excluded orders are never drawn</div>
+            </div>
+            <button class="admin-close-btn" onclick="toggleAdmin()">Close &amp; Apply</button>
+        </div>
+        <div class="admin-toolbar">
+            <input type="text" id="admin-search" placeholder="Search name, order #, city, state, email..." oninput="renderAdminTable()">
+            <div class="admin-stats"><span class="pool-count" id="admin-pool-count">0</span> in pool &middot; <span class="excluded-count" id="admin-excluded-count">0</span> excluded</div>
+        </div>
+        <div class="admin-quick-actions">
+            <button class="admin-quick-btn restore" onclick="restoreAll()">Restore All</button>
+            <button class="admin-quick-btn" onclick="excludeAllDiscounted()">Exclude All Discounted</button>
+            <button class="admin-quick-btn" onclick="excludeSingleItem()">Exclude 1-Item Orders</button>
+            <button class="admin-quick-btn" onclick="excludeByState()">Exclude by State&hellip;</button>
+        </div>
+        <div style="max-height:500px;overflow-y:auto;border:1px solid #1a1a1a;border-radius:8px">
+            <table class="admin-table">
+                <thead>
+                    <tr>
+                        <th style="width:60px">In Pool</th>
+                        <th>Order</th>
+                        <th>Customer</th>
+                        <th>Email</th>
+                        <th>City, State</th>
+                        <th>Total</th>
+                        <th>Items</th>
+                        <th>Discount</th>
+                    </tr>
+                </thead>
+                <tbody id="admin-tbody"></tbody>
+            </table>
+        </div>
+        <div class="admin-note">
+            <strong>How this works:</strong> Toggle the switch for any entry to remove it from the raffle pool.
+            Excluded orders will <strong>never</strong> appear in the slot machine or be picked as winners.
+            Changes apply instantly — close this panel and draw as normal.
+            You can also press <strong>Ctrl+Shift+X</strong> to open/close this panel at any time.
+        </div>
+    </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════
+     MAIN DASHBOARD
+═══════════════════════════════════════════════════════════════════ -->
+<div class="dashboard-container">
+    <header class="dashboard-header">
+        <h1><span>Rebel Reaper</span> — Order Command Center <span class="admin-active-dot" id="admin-dot"></span></h1>
+        <div class="header-meta"><span id="header-order-count">48</span> Orders &middot; Mar 13–16, 2026</div>
+    </header>
+
+    <div class="tab-bar">
+        <button class="tab-btn active" onclick="switchTab('raffle')">Raffle Picker</button>
+        <button class="tab-btn" onclick="switchTab('dashboard')">Order Dashboard</button>
+        <button class="tab-btn" onclick="switchTab('orders')">All Orders</button>
+    </div>
+
+    <!-- ── RAFFLE TAB ── -->
+    <div id="tab-raffle" class="tab-content active">
+        <div class="raffle-zone">
+
+            <!-- Config row — includes pool selector, winner count, no-repeats, AND manage pool button -->
+            <div class="raffle-config">
+                <div>
+                    <label>Draw Pool</label><br>
+                    <select id="raffle-pool">
+                        <option value="all">All Customers (unique)</option>
+                        <option value="weighted">Weighted by Order $</option>
+                        <option value="multi-item">Multi-Item Orders Only</option>
+                        <option value="no-discount">Full Price Only</option>
+                    </select>
+                </div>
+                <div>
+                    <label># Winners</label><br>
+                    <input type="number" id="num-winners" value="1" min="1" max="48">
+                </div>
+                <div class="checkbox-group">
+                    <input type="checkbox" id="no-repeats" checked>
+                    <label for="no-repeats">No Repeat Winners</label>
+                </div>
+                <!-- ✦ Manage Pool button — opens the exclusions panel -->
+                <div>
+                    <label>&nbsp;</label><br>
+                    <button class="manage-pool-btn" id="manage-pool-btn" onclick="toggleAdmin()" title="Add or remove entries from the draw pool (also Ctrl+Shift+X)">
+                        <span class="dot-indicator" id="manage-dot"></span>
+                        Manage Pool
+                    </button>
+                </div>
+            </div>
+
+            <!-- Live pool status strip -->
+            <div class="pool-status-bar">
+                <span><span class="pool-in" id="status-in">48</span> eligible</span>
+                <span style="color:#333">|</span>
+                <span><span class="pool-out" id="status-out">0</span> excluded</span>
+            </div>
+
+            <button class="spin-btn" id="spin-btn" onclick="startRaffle()">Pick Winner</button>
+
+            <div class="slot-machine">
+                <div class="slot-window">
+                    <div class="slot-reel" id="slot-reel"></div>
+                </div>
+            </div>
+
+            <div class="winner-display" id="winner-display"></div>
+
+            <div class="history-section" id="history-section" style="display:none">
+                <h3>Draw History</h3>
+                <div id="history-list"></div>
+                <button class="clear-btn" onclick="clearHistory()">Clear History</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── DASHBOARD TAB ── -->
+    <div id="tab-dashboard" class="tab-content">
+        <section class="kpi-row" id="kpi-row"></section>
+        <section class="chart-row">
+            <div class="chart-container"><h3>Top Selling Products</h3><canvas id="chart-products"></canvas></div>
+            <div class="chart-container"><h3>Orders by State</h3><canvas id="chart-states"></canvas></div>
+        </section>
+        <section class="chart-row">
+            <div class="chart-container"><h3>Order Value Distribution</h3><canvas id="chart-value-dist"></canvas></div>
+            <div class="chart-container"><h3>Discount Code Usage</h3><canvas id="chart-discounts"></canvas></div>
+        </section>
+    </div>
+
+    <!-- ── ALL ORDERS TAB ── -->
+    <div id="tab-orders" class="tab-content">
+        <section class="table-section">
+            <h3>All Orders — March 13–16, 2026</h3>
+            <table class="data-table">
+                <thead>
+                    <tr><th>Order</th><th>Date</th><th>Customer</th><th>City, State</th><th>Total</th><th>Discount</th><th>Items</th></tr>
+                </thead>
+                <tbody id="orders-tbody"></tbody>
+            </table>
+        </section>
+    </div>
+</div>
+
+<script>
+/* ─────────────────────────────────────────────
+   ORDER DATA
+───────────────────────────────────────────── */
+const ORDERS=[{order:"#25232",date:"2026-03-13",customer:"Adam Reichardt",email:"areichardt.concho@yahoo.com",city:"Odessa",state:"TX",total:59.99,discount:"WELCOMESPK20",items:"Mystery Polo Shirt - 3XL | Lucky Ink Tattoo Flash | Button Up Shirt S/S - 2XL",itemCount:3},{order:"#25233",date:"2026-03-14",customer:"Javier Criado Jr",email:"jcriado91@yahoo.com",city:"APO",state:"AP",total:41.64,discount:"",items:"Tattoo Flash Boardshorts - Small | Neon Flash Boardshorts - Medium | Barb Wire Boardshorts - Large",itemCount:3},{order:"#25234",date:"2026-03-14",customer:"SERGIO A GONZALEZ GOMEZ",email:"chechogonzalez75@gmail.com",city:"Seattle",state:"WA",total:56.25,discount:"",items:"Red Iconic Bolts | Button Up Shirt S/S - Medium",itemCount:2},{order:"#25235",date:"2026-03-14",customer:"Robert Cornman",email:"pneuma307@icloud.com",city:"Rock Springs",state:"WY",total:37.98,discount:"",items:"Mystery Flannel Shirt - Male / 3XL",itemCount:1},{order:"#25236",date:"2026-03-14",customer:"Anne Ferraioli",email:"merisx@gmail.com",city:"Phoenix",state:"AZ",total:57.53,discount:"",items:"Womens Midnight Siren Vintage Washed Crewneck Sweatshirt - Pink / M",itemCount:1},{order:"#25237",date:"2026-03-15",customer:"Mark Urdiales",email:"grimmonroe89@gmail.com",city:"League city",state:"TX",total:29.23,discount:"",items:"Zephyr Mens Flannel - 4XL",itemCount:1},{order:"#25238",date:"2026-03-15",customer:"Dallas Gonzales",email:"gonzales22391@gmail.com",city:"Royersford",state:"PA",total:107.25,discount:"5XUM46UT",items:"Free Return + Package Protection | Logo Patch | Zephyr Flannel - L | Barb Wire Boardshorts - XL | Burton Flannel - L | Block Flannel - L | Anaglyph Flannel - L | Blitz Flannel - L",itemCount:8},{order:"#25239",date:"2026-03-15",customer:"Kevin Albright",email:"kalbright569@aol.com",city:"Livermore",state:"CA",total:28.00,discount:"",items:"Blitz Mens Flannel - 2XL",itemCount:1},{order:"#25240",date:"2026-03-15",customer:"Kevin Albright",email:"kalbright569@aol.com",city:"Livermore",state:"CA",total:28.00,discount:"",items:"Anaglyph Mens Flannel - 2XL",itemCount:1},{order:"#25241",date:"2026-03-15",customer:"John Kovanda",email:"johnkovanda@charter.net",city:"Rockton",state:"IL",total:118.46,discount:"",items:"Neon Flash Boardshorts - 2XL | Zephyr Womens Flannel - L | Block Flannel - XL | Zephyr Flannel - XL | Anaglyph Flannel - XL | Perserverance Flannel - XL",itemCount:6},{order:"#25242",date:"2026-03-15",customer:"Tim Striss",email:"tim.striss153@gmail.com",city:"Anderson",state:"SC",total:49.63,discount:"",items:"Anaglyph Mens Flannel - S | Zephyr Mens Flannel - Small",itemCount:2},{order:"#25243",date:"2026-03-15",customer:"JESUS ROMERO",email:"benromero108@gmail.com",city:"Chicago",state:"IL",total:85.74,discount:"HQW44R8V",items:"Perserverance Flannel - 2XL | Blitz Flannel - 2XL | Block Flannel - 2XL | Anaglyph Flannel - 2XL",itemCount:4},{order:"#25244",date:"2026-03-15",customer:"David Ryan",email:"atc.davidryan@gmail.com",city:"Umatilla",state:"OR",total:82.29,discount:"10OFFSHOP",items:"Block Flannel - XL | Block Womens Flannel - XL | Anaglyph Flannel - XL | Burton Womens Flannel - XL",itemCount:4},{order:"#25245",date:"2026-03-15",customer:"chad Frost",email:"c_frost@rocketmail.com",city:"Artesia",state:"NM",total:90.59,discount:"",items:"Zephyr Mens Flannel - 2XL | Anaglyph Mens Flannel - 2XL",itemCount:2},{order:"#25246",date:"2026-03-15",customer:"Erwin Hernandez",email:"erwin3351@aol.com",city:"Las Vegas",state:"NV",total:27.98,discount:"",items:"Block Mens Flannel - L",itemCount:1},{order:"#25247",date:"2026-03-15",customer:"Ryan Rimer",email:"ryamedic@yahoo.com",city:"Las Vegas",state:"NV",total:119.94,discount:"",items:"Zephyr Flannel - 2XL | Block Flannel - 2XL | Anaglyph Flannel - 2XL | Burton Flannel - 2XL | Perserverance Flannel - 2XL | Blitz Flannel - 2XL",itemCount:6},{order:"#25248",date:"2026-03-15",customer:"Joseph Berdie",email:"yellowv03@aol.com",city:"Port St Lucie",state:"FL",total:28.49,discount:"SMSPSRMLV4U41",items:"Block Mens Flannel - L",itemCount:1},{order:"#25249",date:"2026-03-15",customer:"KARA KRAFT",email:"rodkraft@bc.com",city:"BILLINGS",state:"MT",total:49.34,discount:"",items:"Zephyr Mens Flannel - Large | Anaglyph Mens Flannel - L",itemCount:2},{order:"#25250",date:"2026-03-15",customer:"Dan Trevorrow",email:"dantrevorrow525@hotmail.com",city:"Roseville",state:"MI",total:47.54,discount:"ROBRACKS10",items:"Perserverance Flannel - XL | Burton Flannel - XL",itemCount:2},{order:"#25251",date:"2026-03-15",customer:"JOSHUA SAWYER",email:"jjsawyer82@gmail.com",city:"Rialto",state:"CA",total:112.44,discount:"EXCLUSIVE25-PS",items:"Neon Moto Shirt - Pink/Black - XL | Neon Flash Boardshorts - XL | Tattoo Flash Boardshorts - XL | Barb Wire Boardshorts - XL | Burton Flannel - XL | Anaglyph Flannel - XL | Zephyr Flannel - XL | Perserverance Flannel - XL | Blitz Flannel - XL",itemCount:9},{order:"#25252",date:"2026-03-15",customer:"Darrell Wade",email:"wdemmett@aol.com",city:"Emmett",state:"ID",total:107.95,discount:"9VJUUZGA",items:"Anaglyph Flannel - 2XL | Burton Flannel - 2XL | Perserverance Flannel - 2XL | Blitz Flannel - 2XL | Block Flannel - 2XL | Zephyr Flannel - 2XL",itemCount:6},{order:"#25253",date:"2026-03-15",customer:"Luis Guerrero",email:"guerrero929@hotmail.com",city:"Las Vegas",state:"NV",total:48.86,discount:"",items:"Anaglyph Mens Flannel - XL | Blitz Mens Flannel - XL",itemCount:2},{order:"#25254",date:"2026-03-15",customer:"Nicole Rosen",email:"cawildangel@yahoo.com",city:"LONG BEACH",state:"CA",total:49.31,discount:"",items:"Burton Mens Flannel - 2XL | Zephyr Mens Flannel - 2XL",itemCount:2},{order:"#25255",date:"2026-03-15",customer:"William Phillips",email:"billandmandi@gmail.com",city:"Templeton",state:"PA",total:110.54,discount:"",items:"Barb Wire Boardshorts - S | Block Womens Flannel - L | Anaglyph Flannel - L | Burton Flannel - L | Perserverance Flannel - L | Block Flannel - L",itemCount:6},{order:"#25256",date:"2026-03-15",customer:"Adam Elliott",email:"adamelliott1991@gmail.com",city:"Portland",state:"OR",total:26.49,discount:"ALYL3LDFAQ",items:"Anaglyph Mens Flannel - M",itemCount:1},{order:"#25257",date:"2026-03-15",customer:"Shane Jahnke",email:"sjahnke79@yahoo.com",city:"Fargo",state:"ND",total:112.73,discount:"",items:"Burton Womens Flannel - S | Zephyr Flannel - S | Burton Womens Flannel - 2XL | Blitz Flannel - XL | Block Womens Flannel - 2XL",itemCount:5},{order:"#25258",date:"2026-03-15",customer:"Donny Hire",email:"dhrm250@gmail.com",city:"Waltham",state:"MA",total:151.92,discount:"WELCOMESPK20",items:"Tattoo Flash Boardshorts - L | Zephyr Flannel - M | Anaglyph Flannel - M | Blitz Flannel - M | Burton Flannel - M | Perserverance Flannel - M | Block Flannel - M",itemCount:7},{order:"#25259",date:"2026-03-16",customer:"Amy Campen",email:"Amy.Campen@icloud.com",city:"Hendersonville",state:"NC",total:107.95,discount:"ALXQHHG8DE",items:"Blitz Flannel - XL | Zephyr Flannel - XL | Block Flannel - L | Block Womens Flannel - L | Zephyr Womens Flannel - L | Zephyr Flannel - L",itemCount:6},{order:"#25260",date:"2026-03-16",customer:"Dave Huyck",email:"gixser13@hotmail.com",city:"Avondale",state:"AZ",total:48.35,discount:"5Z3DUAME",items:"Anaglyph Mens Flannel - L | Blitz Mens Flannel - L",itemCount:2},{order:"#25261",date:"2026-03-16",customer:"Nathan Kyle",email:"kyle313@msn.com",city:"Livonia",state:"MI",total:72.99,discount:"",items:"Blitz Flannel - XL | Burton Flannel - XL | Anaglyph Flannel - XL",itemCount:3},{order:"#25262",date:"2026-03-16",customer:"Eric Mulholland",email:"eric@blrco.net",city:"Cumberland",state:"RI",total:59.98,discount:"1W9IG7JZ",items:"Freedom Eagle T-Shirt - Vintage Black - 2XL | Blitz Mens Flannel - 2XL",itemCount:2},{order:"#25263",date:"2026-03-16",customer:"Michael Napierkowski",email:"napier78@yahoo.com",city:"Arnold",state:"PA",total:114.34,discount:"WELCOMESPK20",items:"Zephyr Flannel - 5XL | Blitz Flannel - 5XL | Perserverance Flannel - 5XL | Anaglyph Flannel - 5XL | Block Flannel - 5XL | Burton Flannel - 5XL",itemCount:6},{order:"#25264",date:"2026-03-16",customer:"Craig Hagenbaugh",email:"9venom9@gmail.com",city:"Tracy",state:"CA",total:45.32,discount:"GX-U05GM8XDND",items:"Anaglyph Mens Flannel - 2XL | Blitz Mens Flannel - 2XL",itemCount:2},{order:"#25265",date:"2026-03-16",customer:"James Hammack",email:"jhammack29@comcast.net",city:"Hudson",state:"WI",total:50.90,discount:"",items:"Anaglyph Mens Flannel - L | Blitz Mens Flannel - L",itemCount:2},{order:"#25266",date:"2026-03-16",customer:"Joshua Polk",email:"joshuapolk@mail.com",city:"Beaverton",state:"OR",total:28.48,discount:"",items:"Blitz Mens Flannel - L",itemCount:1},{order:"#25267",date:"2026-03-16",customer:"Mackenzie Mulholland",email:"m.mulholland0004@gmail.com",city:"Richmond",state:"KY",total:414.20,discount:"GX-IC72MNPHIZ",items:"The Harvester of Sorrow Leather Vest - Medium",itemCount:1},{order:"#25268",date:"2026-03-16",customer:"Dustin Swartz",email:"bigd740@gmail.com",city:"Heath",state:"OH",total:139.35,discount:"",items:"Burton Flannel - 2XL | Tattoo Flash Boardshorts - L | Blitz Flannel - 2XL | Anaglyph Flannel - 2XL | Perserverance Flannel - 2XL | Zephyr Flannel - 2XL | Block Flannel - 2XL",itemCount:7},{order:"#25269",date:"2026-03-16",customer:"Shaun Dilliplane",email:"Drummr213@aol.com",city:"Manahawkin",state:"NJ",total:29.70,discount:"",items:"Block Mens Flannel - M",itemCount:1},{order:"#25270",date:"2026-03-16",customer:"Fausto Flores",email:"faustozf@sbcglobal.net",city:"Rosamond",state:"CA",total:126.58,discount:"10OFFSHOP",items:"Chino Shorts Green - 36 | Chino Shorts Brown - 36 | Block Womens Flannel - M | Burton Flannel - L | Perserverance Flannel - L | Zephyr Flannel - L",itemCount:6},{order:"#25271",date:"2026-03-16",customer:"Casey Hill",email:"hillcb83@gmail.com",city:"Kent",state:"WA",total:49.22,discount:"",items:"Blitz Mens Flannel - M | Block Mens Flannel - M",itemCount:2},{order:"#25272",date:"2026-03-16",customer:"Beau Wiech",email:"beauwiech@gmail.com",city:"New Castle",state:"PA",total:599.99,discount:"",items:"The Harvester of Sorrow - Premium Leather Jacket - 2XL",itemCount:1},{order:"#25273",date:"2026-03-16",customer:"Justin Parker",email:"thebettergeek@gmail.com",city:"Peachtree City",state:"GA",total:76.99,discount:"WELCOMESPK20",items:"Anaglyph Flannel - M | Block Flannel - M | Perserverance Flannel - M | Blitz Flannel - M",itemCount:4},{order:"#25274",date:"2026-03-16",customer:"Brandon White",email:"mrbrandoncwhite@gmail.com",city:"Paso Robles",state:"CA",total:46.25,discount:"SPRAYPAINT",items:"Block Flannel - 2XL | Zephyr Flannel - 2XL",itemCount:2},{order:"#25275",date:"2026-03-16",customer:"Alan Kenney",email:"flopfish@hotmail.com",city:"Sandy",state:"UT",total:37.98,discount:"",items:"Mystery Flannel Shirt - Male / 4XL",itemCount:1},{order:"#25276",date:"2026-03-16",customer:"Michael Napierkowski",email:"napier78@yahoo.com",city:"Arnold",state:"PA",total:66.65,discount:"ALQV35DUPQ",items:"Mystery Flannel - Male / 5XL | Mystery Flannel - Female / 2XL",itemCount:2},{order:"#25277",date:"2026-03-16",customer:"Nick Pruneda Jr",email:"pruneda.n@gmail.com",city:"Fresno",state:"CA",total:49.31,discount:"",items:"Block Mens Flannel - L | Blitz Mens Flannel - L",itemCount:2},{order:"#25278",date:"2026-03-16",customer:"Vernon Boog",email:"vgboog@live.com",city:"Delmar",state:"MD",total:26.49,discount:"WELCOMESPK20",items:"Blitz Mens Flannel - 3XL",itemCount:1},{order:"#25279",date:"2026-03-16",customer:"Rich Hight",email:"bronxton@gmail.com",city:"Toledo",state:"WA",total:197.91,discount:"ALKYNX5T4C",items:"Mystery Flannel - Male / XL | Anaglyph Flannel - XL | Block Flannel - 2XL | Blitz Flannel - L | Blitz Flannel - XL",itemCount:5}];
+
+/* ─────────────────────────────────────────────
+   STATE
+───────────────────────────────────────────── */
+let drawHistory=[], previousWinners=[], excludedOrders=new Set(), charts={}, adminOpen=false;
+
+/* ─────────────────────────────────────────────
+   KEYBOARD SHORTCUT  (Ctrl+Shift+X)
+───────────────────────────────────────────── */
+document.addEventListener('keydown',function(e){
+    if(e.ctrlKey&&e.shiftKey&&e.key==='X'){e.preventDefault();toggleAdmin()}
+    if(e.key==='Escape'&&adminOpen)toggleAdmin()
+});
+
+/* ─────────────────────────────────────────────
+   ADMIN / EXCLUSIONS PANEL
+───────────────────────────────────────────── */
+function toggleAdmin(){
+    adminOpen=!adminOpen;
+    document.getElementById('admin-overlay').classList.toggle('visible',adminOpen);
+    if(adminOpen){renderAdminTable();document.getElementById('admin-search').focus()}
+    syncExclusionIndicators();
+}
+
+function renderAdminTable(){
+    const s=(document.getElementById('admin-search').value||'').toLowerCase();
+    let f=ORDERS;
+    if(s)f=ORDERS.filter(o=>
+        o.customer.toLowerCase().includes(s)||
+        o.order.toLowerCase().includes(s)||
+        o.city.toLowerCase().includes(s)||
+        o.state.toLowerCase().includes(s)||
+        o.email.toLowerCase().includes(s)||
+        o.discount.toLowerCase().includes(s)
+    );
+    let h='';
+    f.forEach(o=>{
+        const ex=excludedOrders.has(o.order);
+        h+='<tr class="'+(ex?'excluded-row':'')+'">'+
+           '<td><button class="exclude-toggle '+(ex?'excluded':'active')+'" '+
+           'onclick="toggleExclude(\''+o.order+'\')" title="'+(ex?'Click to restore to pool':'Click to remove from pool')+'"></button></td>'+
+           '<td style="font-weight:600;color:'+(ex?'#555':'var(--accent)')+'">'+o.order+'</td>'+
+           '<td>'+o.customer+'</td>'+
+           '<td style="font-size:11px;color:#666">'+o.email+'</td>'+
+           '<td>'+o.city+', '+o.state+'</td>'+
+           '<td>$'+o.total.toFixed(2)+'</td>'+
+           '<td style="font-size:11px">'+o.itemCount+' item'+(o.itemCount!==1?'s':'')+'</td>'+
+           '<td>'+(o.discount
+               ?'<span style="color:var(--gold);font-size:11px">'+(o.discount.length>14?o.discount.substring(0,12)+'...':o.discount)+'</span>'
+               :'<span style="color:#333">-</span>')+'</td>'+
+           '</tr>';
+    });
+    document.getElementById('admin-tbody').innerHTML=h;
+    updateAdminStats();
+}
+
+function toggleExclude(n){
+    if(excludedOrders.has(n))excludedOrders.delete(n);else excludedOrders.add(n);
+    renderAdminTable();
+    syncExclusionIndicators();
+}
+
+function updateAdminStats(){
+    document.getElementById('admin-excluded-count').textContent=excludedOrders.size;
+    document.getElementById('admin-pool-count').textContent=ORDERS.length-excludedOrders.size;
+}
+
+/* Keep the header dot, manage-pool button dot, and pool status bar in sync */
+function syncExclusionIndicators(){
+    const hasExclusions=excludedOrders.size>0;
+    document.getElementById('admin-dot').classList.toggle('on',hasExclusions);
+    document.getElementById('manage-dot').classList.toggle('on',hasExclusions);
+    document.getElementById('status-in').textContent=ORDERS.length-excludedOrders.size;
+    document.getElementById('status-out').textContent=excludedOrders.size;
+}
+
+function restoreAll(){excludedOrders.clear();renderAdminTable();syncExclusionIndicators()}
+function excludeAllDiscounted(){ORDERS.forEach(o=>{if(o.discount)excludedOrders.add(o.order)});renderAdminTable();syncExclusionIndicators()}
+function excludeSingleItem(){ORDERS.forEach(o=>{if(o.itemCount<=1)excludedOrders.add(o.order)});renderAdminTable();syncExclusionIndicators()}
+function excludeByState(){
+    const s=prompt('Enter state abbreviation to exclude (e.g. CA, TX):');
+    if(!s)return;
+    const st=s.trim().toUpperCase();
+    ORDERS.forEach(o=>{if(o.state.toUpperCase()===st)excludedOrders.add(o.order)});
+    renderAdminTable();syncExclusionIndicators();
+}
+
+/* ─────────────────────────────────────────────
+   TAB NAVIGATION
+───────────────────────────────────────────── */
+function switchTab(t){
+    document.querySelectorAll('.tab-btn').forEach((b,i)=>{
+        b.classList.toggle('active',['raffle','dashboard','orders'][i]===t)
+    });
+    document.querySelectorAll('.tab-content').forEach(c=>c.classList.remove('active'));
+    document.getElementById('tab-'+t).classList.add('active');
+    if(t==='dashboard'&&!charts.products)renderDashboard();
+    if(t==='orders'&&!document.getElementById('orders-tbody').innerHTML)renderOrderTable();
+}
+
+/* ─────────────────────────────────────────────
+   RAFFLE ENGINE
+───────────────────────────────────────────── */
+function getEligibleOrders(){return ORDERS.filter(o=>!excludedOrders.has(o.order))}
+
+function getPool(){
+    const mode=document.getElementById('raffle-pool').value;
+    const eligible=getEligibleOrders();
+    let pool=[];
+    if(mode==='all'){
+        const seen=new Set();
+        eligible.forEach(o=>{const k=o.email.toLowerCase();if(!seen.has(k)){seen.add(k);pool.push(o)}});
+    }else if(mode==='weighted'){
+        eligible.forEach(o=>{const e=Math.max(1,Math.round(o.total));for(let i=0;i<e;i++)pool.push(o)});
+    }else if(mode==='multi-item'){
+        const seen=new Set();
+        eligible.filter(o=>o.itemCount>=3).forEach(o=>{const k=o.email.toLowerCase();if(!seen.has(k)){seen.add(k);pool.push(o)}});
+    }else if(mode==='no-discount'){
+        const seen=new Set();
+        eligible.filter(o=>!o.discount).forEach(o=>{const k=o.email.toLowerCase();if(!seen.has(k)){seen.add(k);pool.push(o)}});
+    }
+    if(document.getElementById('no-repeats').checked&&previousWinners.length>0){
+        const ex=new Set(previousWinners.map(w=>w.email.toLowerCase()));
+        pool=pool.filter(o=>!ex.has(o.email.toLowerCase()));
+    }
+    return pool;
+}
+
+function startRaffle(){
+    const pool=getPool();
+    const num=parseInt(document.getElementById('num-winners').value)||1;
+    if(pool.length===0){
+        document.getElementById('winner-display').innerHTML=
+            '<div style="color:var(--accent);font-family:Oswald;font-size:18px;text-transform:uppercase">No eligible entries remaining</div>';
+        return;
+    }
+    const btn=document.getElementById('spin-btn');
+    btn.classList.add('spinning');btn.textContent='Drawing...';
+    const reel=document.getElementById('slot-reel');
+    const names=[...new Set(getEligibleOrders().map(o=>o.customer))];
+    let sc=0;
+    const si=setInterval(()=>{
+        reel.innerHTML='<div class="slot-name">'+names[Math.floor(Math.random()*names.length)]+'</div>';
+        sc++;
+        if(sc>=30){
+            clearInterval(si);
+            const winners=[];
+            const tp=[...pool];
+            for(let i=0;i<Math.min(num,tp.length);i++){
+                const idx=Math.floor(Math.random()*tp.length);
+                winners.push(tp[idx]);
+                if(document.getElementById('no-repeats').checked){
+                    const we=tp[idx].email.toLowerCase();
+                    for(let j=tp.length-1;j>=0;j--)if(tp[j].email.toLowerCase()===we)tp.splice(j,1);
+                }
+            }
+            reel.innerHTML='<div class="slot-name" style="color:var(--gold)">'+winners[0].customer+'</div>';
+            let h='';
+            winners.forEach((w,i)=>{
+                const wn=drawHistory.length+i+1;
+                h+='<div class="winner-card">'+
+                   '<div class="winner-label">Winner #'+wn+'</div>'+
+                   '<div class="winner-name">'+w.customer+'</div>'+
+                   '<div class="winner-details">'+w.city+', '+w.state+' &middot; Order <span>'+w.order+'</span></div>'+
+                   '</div>';
+                drawHistory.push({num:wn,customer:w.customer,order:w.order,city:w.city,state:w.state,email:w.email,total:w.total,timestamp:new Date().toLocaleTimeString()});
+                previousWinners.push(w);
+            });
+            document.getElementById('winner-display').innerHTML=h;
+            renderHistory();
+            btn.classList.remove('spinning');btn.textContent='Pick Winner';
+        }
+    },60);
+}
+
+function renderHistory(){
+    if(drawHistory.length===0){document.getElementById('history-section').style.display='none';return}
+    document.getElementById('history-section').style.display='block';
+    let h='';
+    [...drawHistory].reverse().forEach(d=>{
+        h+='<div class="history-item">'+
+           '<span class="draw-num">Draw #'+d.num+'</span>'+
+           '<span class="draw-name">'+d.customer+'</span>'+
+           '<span class="draw-meta">'+d.city+', '+d.state+' &middot; '+d.order+'</span>'+
+           '</div>';
+    });
+    document.getElementById('history-list').innerHTML=h;
+}
+
+function clearHistory(){
+    drawHistory=[];previousWinners=[];
+    document.getElementById('winner-display').innerHTML='';
+    document.getElementById('history-section').style.display='none';
+}
+
+/* ─────────────────────────────────────────────
+   DASHBOARD CHARTS
+───────────────────────────────────────────── */
+function renderDashboard(){
+    const tr=ORDERS.reduce((s,o)=>s+o.total,0);
+    const to=ORDERS.length;
+    const uc=new Set(ORDERS.map(o=>o.email.toLowerCase())).size;
+    const ao=tr/to;
+    const ti=ORDERS.reduce((s,o)=>s+o.itemCount,0);
+    const do2=ORDERS.filter(o=>o.discount).length;
+    const ho=Math.max(...ORDERS.map(o=>o.total));
+    document.getElementById('kpi-row').innerHTML=
+        '<div class="kpi-card"><div class="kpi-label">Total Revenue</div><div class="kpi-value">$'+tr.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g,',')+'</div><div class="kpi-sub">'+to+' orders</div></div>'+
+        '<div class="kpi-card"><div class="kpi-label">Avg Order Value</div><div class="kpi-value">$'+ao.toFixed(2)+'</div><div class="kpi-sub">'+ti+' total items</div></div>'+
+        '<div class="kpi-card"><div class="kpi-label">Unique Customers</div><div class="kpi-value">'+uc+'</div><div class="kpi-sub">'+(100*(1-uc/to)).toFixed(0)+'% repeat rate</div></div>'+
+        '<div class="kpi-card"><div class="kpi-label">Discount Usage</div><div class="kpi-value">'+((do2/to)*100).toFixed(0)+'%</div><div class="kpi-sub">'+do2+' of '+to+' orders</div></div>'+
+        '<div class="kpi-card"><div class="kpi-label">Highest Order</div><div class="kpi-value">$'+ho.toFixed(2)+'</div><div class="kpi-sub">'+ORDERS.find(o=>o.total===ho).customer.split(' ')[0]+'</div></div>';
+
+    // Products chart
+    const pc={};
+    ORDERS.forEach(o=>{o.items.split(' | ').forEach(p=>{
+        let n=p.replace(/\s*-\s*(S|M|L|XL|2XL|3XL|4XL|5XL|Small|Medium|Large).*$/i,'').trim().replace(/\s*(Mens|Womens)\s*/gi,' ').trim();
+        if(n.length>30)n=n.substring(0,28)+'...';
+        if(n==='Free Return + Package Protection'||n.includes('$'))return;
+        pc[n]=(pc[n]||0)+1;
+    })});
+    const sp=Object.entries(pc).sort((a,b)=>b[1]-a[1]).slice(0,10);
+    const CL=['#c41e1e','#d4a843','#e8e8e8','#888','#ff4444','#aa3333','#cc9933','#666','#ff6666','#994444'];
+    charts.products=new Chart(document.getElementById('chart-products').getContext('2d'),{
+        type:'bar',
+        data:{labels:sp.map(p=>p[0]),datasets:[{data:sp.map(p=>p[1]),backgroundColor:CL.map(c=>c+'CC'),borderColor:CL,borderWidth:1,borderRadius:4}]},
+        options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{beginAtZero:true,grid:{color:'#1a1a1a'},ticks:{color:'#888'}},y:{grid:{display:false},ticks:{color:'#ccc',font:{size:11}}}}}
+    });
+
+    // States chart
+    const stc={};
+    ORDERS.forEach(o=>{stc[o.state]=(stc[o.state]||0)+1});
+    const ss=Object.entries(stc).sort((a,b)=>b[1]-a[1]).slice(0,12);
+    charts.states=new Chart(document.getElementById('chart-states').getContext('2d'),{
+        type:'bar',
+        data:{labels:ss.map(s=>s[0]),datasets:[{data:ss.map(s=>s[1]),backgroundColor:'#c41e1eCC',borderColor:'#c41e1e',borderWidth:1,borderRadius:4}]},
+        options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false},ticks:{color:'#ccc'}},y:{beginAtZero:true,grid:{color:'#1a1a1a'},ticks:{color:'#888'}}}}
+    });
+
+    // Order value distribution
+    const bk={'$0-$30':0,'$31-$50':0,'$51-$100':0,'$101-$150':0,'$150+':0};
+    ORDERS.forEach(o=>{
+        if(o.total<=30)bk['$0-$30']++;
+        else if(o.total<=50)bk['$31-$50']++;
+        else if(o.total<=100)bk['$51-$100']++;
+        else if(o.total<=150)bk['$101-$150']++;
+        else bk['$150+']++;
+    });
+    charts.valueDist=new Chart(document.getElementById('chart-value-dist').getContext('2d'),{
+        type:'doughnut',
+        data:{labels:Object.keys(bk),datasets:[{data:Object.values(bk),backgroundColor:['#444','#888','#c41e1e','#d4a843','#ff4444'],borderColor:'#0a0a0a',borderWidth:3}]},
+        options:{responsive:true,maintainAspectRatio:false,cutout:'55%',plugins:{legend:{position:'right',labels:{color:'#ccc',usePointStyle:true,padding:12}}}}
+    });
+
+    // Discounts chart
+    const dc2={};
+    ORDERS.filter(o=>o.discount).forEach(o=>{
+        let c=o.discount;
+        if(c.length>12)c=c.substring(0,10)+'...';
+        dc2[c]=(dc2[c]||0)+1;
+    });
+    const sd=Object.entries(dc2).sort((a,b)=>b[1]-a[1]);
+    charts.discounts=new Chart(document.getElementById('chart-discounts').getContext('2d'),{
+        type:'bar',
+        data:{labels:sd.map(d=>d[0]),datasets:[{data:sd.map(d=>d[1]),backgroundColor:'#d4a843CC',borderColor:'#d4a843',borderWidth:1,borderRadius:4}]},
+        options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false},ticks:{color:'#ccc',font:{size:10},maxRotation:45}},y:{beginAtZero:true,grid:{color:'#1a1a1a'},ticks:{color:'#888',stepSize:1}}}}
+    });
+}
+
+/* ─────────────────────────────────────────────
+   ORDERS TABLE
+───────────────────────────────────────────── */
+function renderOrderTable(){
+    let h='';
+    ORDERS.forEach(o=>{
+        h+='<tr>'+
+           '<td style="font-weight:600;color:var(--accent)">'+o.order+'</td>'+
+           '<td>'+o.date+'</td>'+
+           '<td>'+o.customer+'</td>'+
+           '<td>'+o.city+', '+o.state+'</td>'+
+           '<td style="font-weight:600">$'+o.total.toFixed(2)+'</td>'+
+           '<td>'+(o.discount?'<span class="badge badge-discount">'+(o.discount.length>14?o.discount.substring(0,12)+'...':o.discount)+'</span>':'-')+'</td>'+
+           '<td style="max-width:300px;font-size:12px;color:var(--text-secondary)">'+o.items+'</td>'+
+           '</tr>';
+    });
+    document.getElementById('orders-tbody').innerHTML=h;
+}
+
+/* ─────────────────────────────────────────────
+   INIT
+───────────────────────────────────────────── */
+document.getElementById('slot-reel').innerHTML='<div class="slot-name" style="color:var(--text-muted)">Ready to draw...</div>';
+syncExclusionIndicators();
+</script>
+</body>
+</html>
